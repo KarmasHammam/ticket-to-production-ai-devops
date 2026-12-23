@@ -1,0 +1,6 @@
+# Changed only through a reviewed Pull Request. Missing or invalid file = jury mode.
+allowed_region: italynorth    # region of rg-myteam
+mode: development             # jury | development
+retry_deadline_minutes: 23    # last start of a full redeployment, to adjust with real durations
+max_temporary_retries: 3
+max_questions: 3

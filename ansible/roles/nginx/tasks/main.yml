@@ -1,0 +1,34 @@
+- name: Write the site
+  ansible.builtin.template:
+    src: inventaire.conf.j2
+    dest: /etc/nginx/sites-available/inventaire
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Enable the site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/inventaire
+    dest: /etc/nginx/sites-enabled/inventaire
+    state: link
+  notify: Reload Nginx
+
+- name: Remove the default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Check the configuration before using it
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Start Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Apply the Nginx changes now
+  ansible.builtin.meta: flush_handlers

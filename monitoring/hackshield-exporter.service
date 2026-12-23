@@ -1,0 +1,18 @@
+[Unit]
+Description=HackShield metrics
+After=hackshield-agent.service
+
+[Service]
+User=hs-ai
+Group=hs-ai
+ExecStart=/usr/bin/python3 /opt/hackshield/monitoring/exporter.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hackshield-agent
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

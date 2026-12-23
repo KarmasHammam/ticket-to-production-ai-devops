@@ -1,0 +1,69 @@
+# Manual first run. No deployment, Azure credentials or containers.
+trigger: none
+
+pool:
+  name: pool-myteam
+  demands:
+    - Agent.Name -equals ci-mehdi
+    - role -equals ci
+
+steps:
+  - checkout: self
+    clean: true
+    persistCredentials: false
+
+  - bash: |
+      set -euo pipefail
+      echo "Agent: $AGENT_NAME | User: $(id -un) | OS: $(uname -s)"
+      test "$(id -un)" = hs-ci
+      test "$(uname -s)" = Linux
+      git rev-parse HEAD
+      python3 --version
+      python3 -m venv "$AGENT_TEMPDIRECTORY/ci-venv"
+      "$AGENT_TEMPDIRECTORY/ci-venv/bin/python" -m pip install -r backend/requirements-dev.txt
+    displayName: Check runner and install test dependencies
+
+  - bash: |
+      set -euo pipefail
+      # The initial suite uses the in-memory repository only.
+      unset DATABASE_URL TEST_DATABASE_URL
+      "$AGENT_TEMPDIRECTORY/ci-venv/bin/python" -m pytest backend/tests -q -rs \
+        --junitxml="$AGENT_TEMPDIRECTORY/inventaire.xml"
+    displayName: Run Inventaire tests without PostgreSQL
+
+  - task: PublishTestResults@2
+    displayName: Publish test results
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: JUnit
+      searchFolder: '$(Agent.TempDirectory)'
+      testResultsFiles: inventaire.xml
+      testRunTitle: Inventaire - in-memory tests
+      failTaskOnFailedTests: true
+      failTaskOnMissingResultsFile: true
+
+  - bash: |
+      set -euo pipefail
+      python3 -m venv "$AGENT_TEMPDIRECTORY/agent-test-venv"
+      "$AGENT_TEMPDIRECTORY/agent-test-venv/bin/python" -m pip install -r agent/requirements.txt
+      "$AGENT_TEMPDIRECTORY/agent-test-venv/bin/python" -m pytest agent -q \
+        --junitxml="$AGENT_TEMPDIRECTORY/agent.xml"
+    displayName: Run agent tests with simulated external APIs
+
+  - task: PublishTestResults@2
+    displayName: Publish agent test results
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: JUnit
+      searchFolder: '$(Agent.TempDirectory)'
+      testResultsFiles: agent.xml
+      testRunTitle: Agent - simulated APIs
+      failTaskOnFailedTests: true
+      failTaskOnMissingResultsFile: true
+
+  - bash: |
+      set -euo pipefail
+      python3 -m unittest discover -s tests/platform
+      cd agent
+      "$AGENT_TEMPDIRECTORY/agent-test-venv/bin/python" -m ruff check .
+    displayName: Test the platform scripts and check the agent style

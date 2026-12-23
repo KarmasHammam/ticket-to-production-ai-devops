@@ -1,0 +1,29 @@
+# --- from the original application
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+
+# --- secrets and local state
+*.env
+!*.example.env
+*.pem
+id_*
+known_hosts*
+*.tfvars
+!*.example.tfvars
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan*
+crash.log
+
+# --- agent memory and generated files
+*.db
+*.db-wal
+*.db-shm
+dist/
+evidence/local/
+.coverage

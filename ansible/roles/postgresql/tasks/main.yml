@@ -1,0 +1,59 @@
+- name: Disable network access to PostgreSQL
+  ansible.builtin.copy:
+    dest: /etc/postgresql/16/main/conf.d/hackshield.conf
+    content: |
+      # Local Unix socket only
+      listen_addresses = ''
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL
+
+- name: Apply the PostgreSQL configuration now
+  ansible.builtin.meta: flush_handlers
+
+- name: Start PostgreSQL
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Look for the database role
+  ansible.builtin.command:
+    cmd: psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'inventaire'"
+    chdir: /
+  become: true
+  become_user: postgres
+  register: postgresql_role
+  changed_when: false
+  retries: 5
+  delay: 2
+  until: postgresql_role.rc == 0
+
+# No password: the Linux user of the same name is recognised by the socket
+- name: Create the database role
+  ansible.builtin.command:
+    cmd: psql -c "CREATE ROLE inventaire LOGIN"
+    chdir: /
+  become: true
+  become_user: postgres
+  when: postgresql_role.stdout != "1"
+  changed_when: true
+
+- name: Look for the database
+  ansible.builtin.command:
+    cmd: psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'inventaire'"
+    chdir: /
+  become: true
+  become_user: postgres
+  register: postgresql_database
+  changed_when: false
+
+- name: Create the database
+  ansible.builtin.command:
+    cmd: psql -c "CREATE DATABASE inventaire OWNER inventaire"
+    chdir: /
+  become: true
+  become_user: postgres
+  when: postgresql_database.stdout != "1"
+  changed_when: true

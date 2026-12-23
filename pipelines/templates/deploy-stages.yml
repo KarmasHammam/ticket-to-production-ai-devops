@@ -1,0 +1,228 @@
+# Complete deployment of ONE instance. Used by Deploy (real Task) and Ops (trial).
+parameters:
+  - name: scope
+    type: string
+    values: [deliver, trial]
+  - name: deploymentId
+    type: string
+  - name: requestId
+    type: string
+  - name: instanceId
+    type: string
+  - name: teamSlug
+    type: string
+  - name: region
+    type: string
+  - name: operation
+    type: string
+  - name: channel
+    type: string
+  - name: reservedInstances
+    type: string
+
+stages:
+  # 1. Refuse a bad request before Azure is used
+  - stage: gate
+    displayName: Gate
+    jobs:
+      - job: gate
+        timeoutInMinutes: 5
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - ${{ if eq(parameters.scope, 'trial') }}:
+              - bash: python3 scripts/mode.py
+                displayName: Refuse a trial in jury mode
+                env:
+                  SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          - bash: python3 scripts/gate.py
+            name: gate
+            displayName: Check the request
+            env:
+              HS_SCOPE: ${{ parameters.scope }}
+              HS_ALLOWED_REGION: italynorth
+              HS_DEPLOYMENT_ID: ${{ parameters.deploymentId }}
+              HS_REQUEST_ID: ${{ parameters.requestId }}
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              HS_TEAM_SLUG: ${{ parameters.teamSlug }}
+              HS_REGION: ${{ parameters.region }}
+              HS_OPERATION: ${{ parameters.operation }}
+              HS_CHANNEL: ${{ parameters.channel }}
+              HS_RESERVED_INSTANCES: ${{ parameters.reservedInstances }}
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  # 2. One run at a time: read the real capacity, plan, check, apply
+  - stage: infra
+    displayName: Infrastructure
+    dependsOn: gate
+    lockBehavior: sequential
+    variables:
+      - group: hs-deploy
+      - group: hs-infra-lock
+    jobs:
+      - job: infra
+        timeoutInMinutes: 15
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash scripts/azure_session.sh
+            displayName: Open the Azure session
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KEY_VAULT: kv-myteam-000000
+          - bash: python3 scripts/infra.py deploy
+            name: infra
+            displayName: Create the infrastructure
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              SSH_PUBLIC_KEY_FILE: $(Agent.TempDirectory)/ssh_key.pub
+              HS_RESOURCE_GROUP: rg-myteam
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              HS_REGION: ${{ parameters.region }}
+              HS_OPERATION: ${{ parameters.operation }}
+              REQUEST_ID: ${{ parameters.requestId }}
+              DEPLOYMENT_ID: ${{ parameters.deploymentId }}
+              RELEASE_ID: dev-$(Build.SourceVersion)
+              TF_VAR_team: ${{ parameters.teamSlug }}
+
+  # 3. Build the application and install it
+  - stage: configure
+    displayName: Configuration
+    dependsOn: infra
+    variables:
+      - group: hs-deploy
+    jobs:
+      - job: configure
+        timeoutInMinutes: 20
+        variables:
+          publicIp: $[ stageDependencies.infra.infra.outputs['infra.publicIp'] ]
+          adminUser: $[ stageDependencies.infra.infra.outputs['infra.adminUser'] ]
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash packaging/build_app.sh "$ARCHIVE"
+            displayName: Build the application
+            env:
+              ARCHIVE: $(Agent.TempDirectory)/app.tar.gz
+          - bash: bash scripts/azure_session.sh
+            displayName: Read the SSH key
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KEY_VAULT: kv-myteam-000000
+          - bash: |
+              set -euo pipefail
+              cd ansible
+              ansible-playbook site.yml -i "${PUBLIC_IP}," \
+                -u "$ADMIN_USER" --private-key "$KEY_FILE" \
+                --ssh-common-args "-o UserKnownHostsFile=$KNOWN_HOSTS -o StrictHostKeyChecking=accept-new" \
+                -e "public_ip=$PUBLIC_IP" \
+                -e "instance_id=$HS_INSTANCE_ID" \
+                -e "team=$HS_TEAM_SLUG" \
+                -e "release_id=$RELEASE_ID" \
+                -e "app_archive=$ARCHIVE" \
+                -e "app_sha256=$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
+            displayName: Install the application
+            env:
+              PUBLIC_IP: $(publicIp)
+              ADMIN_USER: $(adminUser)
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KNOWN_HOSTS: $(Agent.TempDirectory)/known_hosts
+              ARCHIVE: $(Agent.TempDirectory)/app.tar.gz
+              RELEASE_ID: dev-$(Build.SourceVersion)
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              HS_TEAM_SLUG: ${{ parameters.teamSlug }}
+
+  # 4. Use the application like a visitor
+  - stage: verify
+    displayName: Verification
+    dependsOn: [infra, configure]
+    jobs:
+      - job: verify
+        timeoutInMinutes: 5
+        variables:
+          publicIp: $[ stageDependencies.infra.infra.outputs['infra.publicIp'] ]
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: python3 scripts/verify_app.py
+            displayName: Check the public application
+            env:
+              PUBLIC_IP: $(publicIp)
+              RELEASE_ID: dev-$(Build.SourceVersion)
+
+  # 5. Record in Azure that this instance was verified
+  - stage: mark
+    displayName: Mark as verified
+    dependsOn: verify
+    lockBehavior: sequential
+    variables:
+      - group: hs-deploy
+      - group: hs-infra-lock
+    jobs:
+      - job: mark
+        timeoutInMinutes: 10
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash scripts/azure_session.sh
+            displayName: Open the Azure session
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KEY_VAULT: kv-myteam-000000
+          - bash: python3 scripts/infra.py mark
+            name: mark
+            displayName: Add the verification date
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              SSH_PUBLIC_KEY_FILE: $(Agent.TempDirectory)/ssh_key.pub
+              HS_RESOURCE_GROUP: rg-myteam
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              HS_REGION: ${{ parameters.region }}
+              REQUEST_ID: ${{ parameters.requestId }}
+              DEPLOYMENT_ID: ${{ parameters.deploymentId }}
+              RELEASE_ID: dev-$(Build.SourceVersion)
+              TF_VAR_team: ${{ parameters.teamSlug }}
+
+  # 6. Always answer the AI agent, after a success or a failure
+  - stage: result
+    displayName: Result
+    dependsOn: [gate, infra, configure, verify, mark]
+    condition: always()
+    jobs:
+      - job: result
+        timeoutInMinutes: 5
+        variables:
+          errorGate: $[ stageDependencies.gate.gate.outputs['gate.errorCode'] ]
+          errorInfra: $[ stageDependencies.infra.infra.outputs['infra.errorCode'] ]
+          errorMark: $[ stageDependencies.mark.mark.outputs['mark.errorCode'] ]
+          publicIp: $[ stageDependencies.infra.infra.outputs['infra.publicIp'] ]
+          planSummary: $[ stageDependencies.infra.infra.outputs['infra.planSummary'] ]
+          inventory: $[ stageDependencies.infra.infra.outputs['infra.inventory'] ]
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: python3 scripts/result.py "$RESULT_DIR/deployment-result.json"
+            displayName: Write the result
+            env:
+              RESULT_DIR: $(Build.ArtifactStagingDirectory)/result
+              HS_DEPLOYMENT_ID: ${{ parameters.deploymentId }}
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              RELEASE_ID: dev-$(Build.SourceVersion)
+              ERROR_GATE: $(errorGate)
+              ERROR_INFRA: $(errorInfra)
+              ERROR_MARK: $(errorMark)
+              PUBLIC_IP: $(publicIp)
+              PLAN_SUMMARY: $(planSummary)
+              INVENTORY: $(inventory)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          - publish: $(Build.ArtifactStagingDirectory)/result
+            artifact: deployment-result
+            displayName: Publish the result

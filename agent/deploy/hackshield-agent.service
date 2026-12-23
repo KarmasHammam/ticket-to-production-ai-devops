@@ -1,0 +1,29 @@
+[Unit]
+Description=HackShield AI agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hs-ai
+Group=hs-ai
+WorkingDirectory=/opt/hackshield/agent
+EnvironmentFile=/var/lib/hackshield/agent/agent.env
+Environment=HS_AGENT_DB=/var/lib/hackshield-agent/boards.db
+Environment=PYTHONPATH=/opt/hackshield/agent/src
+Environment=PYTHONUNBUFFERED=1
+StateDirectory=hackshield-agent
+StateDirectoryMode=0750
+ExecStart=/opt/hackshield/venv/bin/python -m hackshield_agent.boards --watch --write-comments --deploy
+Restart=always
+RestartSec=30
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

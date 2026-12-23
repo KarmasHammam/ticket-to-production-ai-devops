@@ -1,0 +1,42 @@
+# Started only by the AI agent, through the API. The run number is the deployment ID.
+name: ${{ parameters.deploymentId }}
+
+trigger: none
+pr: none
+
+parameters:
+  - name: deploymentId
+    type: string
+  - name: requestId
+    type: string
+  - name: instanceId
+    type: string
+  - name: teamSlug
+    type: string
+  - name: region
+    type: string
+  - name: operation
+    type: string
+    values: [create, update, recreate]
+  - name: channel
+    type: string
+    values: [approved]
+  - name: reservedInstances
+    type: string
+
+pool:
+  name: pool-myteam
+  demands: role -equals deploy
+
+stages:
+  - template: templates/deploy-stages.yml
+    parameters:
+      scope: deliver
+      deploymentId: ${{ parameters.deploymentId }}
+      requestId: ${{ parameters.requestId }}
+      instanceId: ${{ parameters.instanceId }}
+      teamSlug: ${{ parameters.teamSlug }}
+      region: ${{ parameters.region }}
+      operation: ${{ parameters.operation }}
+      channel: ${{ parameters.channel }}
+      reservedInstances: ${{ parameters.reservedInstances }}

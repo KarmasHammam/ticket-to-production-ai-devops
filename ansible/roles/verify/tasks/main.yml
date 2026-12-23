@@ -1,0 +1,9 @@
+- name: Check the API and its database through Nginx
+  ansible.builtin.uri:
+    url: http://127.0.0.1/health
+    timeout: 10
+    return_content: true
+  register: verify_health
+  until: verify_health.status == 200 and verify_health.json.version == release_id
+  retries: 12
+  delay: 5

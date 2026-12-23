@@ -1,0 +1,31 @@
+[Unit]
+Description=Inventaire API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=inventaire
+Group=inventaire
+WorkingDirectory=/opt/inventaire/current
+EnvironmentFile=/etc/inventaire/api.env
+ExecStart=/opt/inventaire/current/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=2
+
+# The API can read its own files, use PostgreSQL, and nothing else
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

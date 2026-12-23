@@ -1,0 +1,16 @@
+# Enforce Linux line endings for automation files
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.tf    text eol=lf
+*.tfvars.example text eol=lf
+*.j2    text eol=lf
+*.rego  text eol=lf
+*.sql   text eol=lf
+
+# Binary artifacts
+*.gz    binary
+*.zip   binary
+*.png   binary
+*.pdf   binary

@@ -1,0 +1,154 @@
+# Operations started by a person. Never triggered by a commit or a ticket.
+name: ops-$(Date:yyyyMMdd)$(Rev:.r)
+
+trigger: none
+pr: none
+
+parameters:
+  - name: action
+    displayName: Action
+    type: string
+    default: preflight
+    values:
+      - preflight
+      - sync-secrets
+      - trial
+      - resilience
+      - destroy
+      - destroy-delivered
+  - name: keepTrial
+    displayName: Keep the trial VM (trial only)
+    type: boolean
+    default: false
+  - name: trialNumber
+    displayName: Number of the instance (destroy and destroy-delivered)
+    type: number
+    default: 0
+  - name: confirm
+    displayName: Type the full name inv-t<number> to confirm (destroy-delivered)
+    type: string
+    default: none
+
+pool:
+  name: pool-myteam
+  demands: role -equals deploy
+
+stages:
+  - ${{ if eq(parameters.action, 'preflight') }}:
+    - stage: preflight
+      displayName: Preflight (read only)
+      variables:
+        - group: hs-deploy
+      jobs:
+        - job: checks
+          timeoutInMinutes: 10
+          steps:
+            - checkout: self
+              fetchDepth: 1
+
+            - bash: |
+                set -euo pipefail
+                echo "User  : $(whoami)"
+                terraform version | head -1
+                ansible --version | head -1
+                conftest --version | head -1
+                for name in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID; do
+                  [[ -n "${!name:-}" ]] || { echo "ERROR: $name is empty"; exit 1; }
+                  echo "$name is set"
+                done
+              displayName: Check agent and variables
+
+            - bash: |
+                set -euo pipefail
+                umask 077
+                export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+                mkdir -p "$TF_PLUGIN_CACHE_DIR"
+                cd infra/foundation
+                terraform init -input=false -no-color
+                terraform state list
+                terraform plan -input=false -no-color -detailed-exitcode > /dev/null
+                echo "Foundation matches the code"
+              displayName: Check Azure access and Foundation
+              env:
+                ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+
+            - bash: bash scripts/azure_session.sh
+              displayName: Check Key Vault and the SSH key
+              env:
+                ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+                AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+                KEY_FILE: $(Agent.TempDirectory)/ssh_key
+                KEY_VAULT: kv-myteam-000000
+
+            - bash: python3 scripts/preflight.py
+              displayName: Check capacity, leftovers and clock
+              env:
+                AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+                HS_RESOURCE_GROUP: rg-myteam
+                SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  # Gives the AI agent its secrets, without any Azure access
+  - ${{ if eq(parameters.action, 'sync-secrets') }}:
+      - stage: sync_secrets
+        displayName: Synchronise the agent secrets
+        variables:
+          - group: hs-deploy
+        jobs:
+          - job: sync
+            timeoutInMinutes: 5
+            steps:
+              - checkout: self
+                fetchDepth: 1
+              - bash: bash scripts/azure_session.sh
+                displayName: Open the Azure session
+                env:
+                  ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+                  AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+                  KEY_FILE: $(Agent.TempDirectory)/ssh_key
+                  KEY_VAULT: kv-myteam-000000
+              - bash: bash scripts/sync_secrets.sh
+                displayName: Copy the secrets for hs-ai
+                env:
+                  AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+                  KEY_VAULT: kv-myteam-000000
+
+  # Full rehearsal on a disposable VM, with the same stages as a real delivery
+  - ${{ if in(parameters.action, 'trial', 'resilience') }}:
+      - template: templates/deploy-stages.yml
+        parameters:
+          scope: trial
+          deploymentId: e$(Build.BuildId)-1
+          requestId: $(Build.BuildId)
+          instanceId: inv-e$(Build.BuildId)
+          teamSlug: myteam
+          region: italynorth
+          operation: create
+          channel: candidate
+          reservedInstances: inv-e$(Build.BuildId)
+      - ${{ if eq(parameters.action, 'resilience') }}:
+          - template: templates/resilience-stage.yml
+            parameters:
+              instanceId: inv-e$(Build.BuildId)
+      - ${{ if not(parameters.keepTrial) }}:
+          - template: templates/destroy-stage.yml
+            parameters:
+              instanceId: inv-e$(Build.BuildId)
+              number: $(Build.BuildId)
+              ${{ if eq(parameters.action, 'resilience') }}:
+                dependsOn: [result, resilience]
+              ${{ else }}:
+                dependsOn: [result]
+
+  - ${{ if eq(parameters.action, 'destroy') }}:
+      - template: templates/destroy-stage.yml
+        parameters:
+          instanceId: inv-e${{ parameters.trialNumber }}
+          number: ${{ parameters.trialNumber }}
+
+  # Frees the place taken by a test Task. Its data is lost.
+  - ${{ if eq(parameters.action, 'destroy-delivered') }}:
+      - template: templates/destroy-stage.yml
+        parameters:
+          instanceId: inv-t${{ parameters.trialNumber }}
+          number: ${{ parameters.trialNumber }}
+          confirm: ${{ parameters.confirm }}

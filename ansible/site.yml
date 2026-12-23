@@ -1,0 +1,17 @@
+# Installs the Inventaire application on one new VM.
+- name: Configure the application server
+  hosts: all
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+  roles:
+    - base
+    - postgresql
+    - inventaire
+    - nginx
+    - verify

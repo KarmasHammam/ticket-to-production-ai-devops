@@ -1,0 +1,52 @@
+# Destroys ONE trial instance (inv-e...), or ONE delivered instance (inv-t...)
+# when its exact name is given as confirmation. Always refused in jury mode.
+parameters:
+  - name: instanceId
+    type: string
+  - name: number
+    type: string
+  - name: confirm
+    type: string
+    default: none
+  - name: dependsOn
+    type: object
+    default: []
+
+stages:
+  - stage: destroy
+    displayName: Destroy the instance
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: always()
+    lockBehavior: sequential
+    variables:
+      - group: hs-deploy
+      - group: hs-infra-lock
+    jobs:
+      - job: destroy
+        timeoutInMinutes: 15
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: python3 scripts/mode.py
+            displayName: Refuse a destruction in jury mode
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          - bash: bash scripts/azure_session.sh
+            displayName: Open the Azure session
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KEY_VAULT: kv-myteam-000000
+          - bash: python3 scripts/infra.py destroy
+            name: destroy
+            displayName: Destroy and check Azure
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              SSH_PUBLIC_KEY_FILE: $(Agent.TempDirectory)/ssh_key.pub
+              HS_RESOURCE_GROUP: rg-myteam
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+              HS_REGION: italynorth
+              HS_CONFIRM_DESTROY: ${{ parameters.confirm }}
+              REQUEST_ID: ${{ parameters.number }}

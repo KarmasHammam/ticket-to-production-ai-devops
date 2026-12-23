@@ -1,0 +1,41 @@
+# Causes failures on ONE trial instance and measures the recovery.
+parameters:
+  - name: instanceId
+    type: string
+
+stages:
+  - stage: resilience
+    displayName: Cause failures and measure
+    dependsOn: [infra, verify, result]
+    condition: succeeded()
+    variables:
+      - group: hs-deploy
+    jobs:
+      - job: resilience
+        timeoutInMinutes: 25
+        variables:
+          publicIp: $[ stageDependencies.infra.infra.outputs['infra.publicIp'] ]
+          adminUser: $[ stageDependencies.infra.infra.outputs['infra.adminUser'] ]
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash scripts/azure_session.sh
+            displayName: Read the SSH key
+            env:
+              ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET)
+              AZURE_CONFIG_DIR: $(Agent.TempDirectory)/azure
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KEY_VAULT: kv-myteam-000000
+          - bash: python3 scripts/chaos.py "$REPORT_DIR"
+            displayName: Break and measure
+            env:
+              REPORT_DIR: $(Build.ArtifactStagingDirectory)/resilience
+              PUBLIC_IP: $(publicIp)
+              ADMIN_USER: $(adminUser)
+              KEY_FILE: $(Agent.TempDirectory)/ssh_key
+              KNOWN_HOSTS: $(Agent.TempDirectory)/known_hosts
+              HS_INSTANCE_ID: ${{ parameters.instanceId }}
+          - publish: $(Build.ArtifactStagingDirectory)/resilience
+            artifact: resilience-report
+            condition: succeededOrFailed()
+            displayName: Publish the report

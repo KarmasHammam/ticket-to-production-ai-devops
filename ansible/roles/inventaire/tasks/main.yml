@@ -1,0 +1,104 @@
+- name: Create the application folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/inventaire
+    - /opt/inventaire/releases
+    - /opt/inventaire/releases/{{ release_id }}
+    - /etc/inventaire
+
+- name: Send the release
+  ansible.builtin.copy:
+    src: "{{ app_archive }}"
+    dest: /opt/inventaire/releases/{{ release_id }}.tar.gz
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Compute the SHA-256 of the release on the VM
+  ansible.builtin.stat:
+    path: /opt/inventaire/releases/{{ release_id }}.tar.gz
+    checksum_algorithm: sha256
+  register: inventaire_archive
+
+- name: Refuse a modified release
+  ansible.builtin.assert:
+    that: inventaire_archive.stat.checksum == app_sha256
+    fail_msg: The release received by the VM is not the one that was built
+
+- name: Extract the release
+  ansible.builtin.unarchive:
+    src: /opt/inventaire/releases/{{ release_id }}.tar.gz
+    dest: /opt/inventaire/releases/{{ release_id }}
+    remote_src: true
+    creates: /opt/inventaire/releases/{{ release_id }}/SHA256SUMS
+    extra_opts:
+      - --strip-components=1
+      - --no-same-owner
+
+- name: Check every file of the release
+  ansible.builtin.command:
+    cmd: sha256sum --check --quiet SHA256SUMS
+    chdir: /opt/inventaire/releases/{{ release_id }}
+  changed_when: false
+
+- name: Create the Python environment
+  ansible.builtin.command:
+    cmd: python3 -m venv venv
+    chdir: /opt/inventaire/releases/{{ release_id }}
+    creates: /opt/inventaire/releases/{{ release_id }}/venv/bin/pip
+
+- name: Install the Python packages without Internet
+  ansible.builtin.shell:
+    cmd: >-
+      venv/bin/pip install --quiet --no-index --find-links wheels
+      --require-hashes -r requirements.lock && touch .installed
+    chdir: /opt/inventaire/releases/{{ release_id }}
+    creates: /opt/inventaire/releases/{{ release_id }}/.installed
+
+- name: Write the API settings
+  ansible.builtin.template:
+    src: api.env.j2
+    dest: /etc/inventaire/api.env
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart the API
+
+- name: Write the front settings
+  ansible.builtin.template:
+    src: config.js.j2
+    dest: /etc/inventaire/config.js
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Activate the release
+  ansible.builtin.file:
+    src: releases/{{ release_id }}
+    dest: /opt/inventaire/current
+    state: link
+  notify: Restart the API
+
+- name: Install the API service
+  ansible.builtin.template:
+    src: inventaire.service.j2
+    dest: /etc/systemd/system/inventaire.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the API
+
+- name: Start the API
+  ansible.builtin.systemd_service:
+    name: inventaire
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Apply the API changes now
+  ansible.builtin.meta: flush_handlers
