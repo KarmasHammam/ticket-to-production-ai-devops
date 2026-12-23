@@ -1,457 +1,288 @@
 <div align="center">
 
-# 🎫 → 🚀 Ticket to Production
+# Ticket to Production
 
-### Du ticket à la production, sans intervention humaine
+**Du ticket à la production, sans intervention humaine.**
 
-**Un agent IA lit une demande écrite en langage naturel dans Azure Boards,<br>puis Azure Pipelines, Terraform et Ansible déploient l'application sur Azure : en ≈ 8 minutes.**
+Un agent IA lit une demande écrite en langage naturel dans Azure Boards.<br>
+Azure Pipelines, Terraform et Ansible déploient ensuite l'application sur Azure, en environ 8 minutes.
 
 <br>
 
-![Azure](https://img.shields.io/badge/Microsoft_Azure-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)
-![Azure DevOps](https://img.shields.io/badge/Azure_DevOps-0078D7?style=for-the-badge&logo=azuredevops&logoColor=white)
-![Terraform](https://img.shields.io/badge/Terraform-844FBA?style=for-the-badge&logo=terraform&logoColor=white)
-![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=for-the-badge&logo=ansible&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-
+![Azure](https://img.shields.io/badge/Microsoft_Azure-0078D4?style=flat-square&logo=microsoftazure&logoColor=white)
+![Azure DevOps](https://img.shields.io/badge/Azure_DevOps-0078D7?style=flat-square&logo=azuredevops&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white)
+![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat-square&logo=ansible&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white)
-![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Nginx](https://img.shields.io/badge/Nginx-009639?style=flat-square&logo=nginx&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white)
-![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black)
-
-![Tests](https://img.shields.io/badge/tests_automatiques-98-brightgreen?style=flat-square)
-![Délai](https://img.shields.io/badge/ticket_→_lien-≈_8_min-blue?style=flat-square)
-![Principe](https://img.shields.io/badge/L'IA_propose-le_code_décide-7c3aed?style=flat-square)
-
-<br>
-
-<img src="docs/assets/architecture.gif" alt="Architecture animée : du ticket à la production" width="100%">
+![Tests](https://img.shields.io/badge/tests-98_passing-2ea44f?style=flat-square)
 
 </div>
 
 ---
 
-## 📑 Sommaire
+## Sommaire
 
-- [Présentation](#-présentation)
-- [Contexte, problématique et objectifs](#-contexte-problématique-et-objectifs)
-- [Fonctionnalités](#-fonctionnalités)
-- [Architecture](#-architecture)
-- [Les trois pipelines](#-les-trois-pipelines)
-- [Sécurité](#-sécurité-by-design)
-- [Technologies](#-technologies)
-- [Structure du projet](#-structure-du-projet)
-- [Installation et exécution](#-installation-et-exécution)
-- [Qualité et tests](#-qualité-et-tests)
-- [Démonstration](#-démonstration)
-- [Limites connues et perspectives](#-limites-connues-et-perspectives)
-- [Auteurs](#-auteurs)
+1. [Présentation](#présentation)
+2. [Contexte et objectifs](#contexte-et-objectifs)
+3. [Architecture](#architecture)
+4. [Pipelines](#pipelines)
+5. [Sécurité](#sécurité)
+6. [Technologies](#technologies)
+7. [Structure du projet](#structure-du-projet)
+8. [Installation](#installation)
+9. [Tests et résultats](#tests-et-résultats)
+10. [Limites et perspectives](#limites-et-perspectives)
+11. [Auteurs](#auteurs)
 
 ---
 
-## ✨ Présentation
+## Présentation
 
-Une personne du métier écrit simplement :
+Une personne du métier écrit dans un ticket Azure Boards :
 
 > *« Le service logistique a besoin de l'application de gestion des stocks. »*
 
-…dans un ticket **Azure Boards**. Sans formulaire, sans ticket à l'équipe infra, sans clic dans le portail Azure, la plateforme :
-
-1. **comprend** la demande grâce à un agent IA ;
-2. **valide** chaque information avec du code déterministe ;
-3. **déploie** l'application *Inventaire* (FastAPI + PostgreSQL + front statique) sur une VM Azure ;
-4. **prouve** que tout fonctionne avec un test réel depuis Internet ;
-5. **répond** dans le ticket avec le lien de l'application et le **coût mensuel estimé**.
+La plateforme comprend la demande, valide chaque information, déploie l'application *Inventaire* (FastAPI, PostgreSQL, front statique) sur une VM Azure, vérifie qu'elle fonctionne depuis Internet, puis répond dans le ticket avec le lien et le coût mensuel estimé.
 
 > [!IMPORTANT]
-> **L'IA propose, le code décide.** Le modèle de langage ne fait qu'interpréter le texte. Il n'a aucun accès à Azure, aux secrets ou au pipeline. Toute décision d'exécution passe par des règles Python testées.
+> **Principe de conception : l'IA propose, le code décide.**
+> Le modèle de langage interprète uniquement le texte. Il n'a accès ni à Azure, ni aux secrets, ni au pipeline. Toute décision d'exécution passe par des règles Python testées.
 
 ---
 
-## 🎯 Contexte, problématique et objectifs
+## Contexte et objectifs
 
-### Contexte
+Projet réalisé en binôme lors d'un hackathon DevOps (2026). Les organisateurs fournissaient l'application *Inventaire* et un environnement Azure aux règles strictes : aucune création manuelle de ressource, aucun secret dans le dépôt, des permissions limitées.
 
-Projet réalisé en binôme lors d'un **hackathon DevOps (2026)**. Les organisateurs fournissaient l'application *Inventaire* (CRUD), un environnement Azure contraint et des règles strictes : **aucune création manuelle de ressource**, aucun secret dans le dépôt, des permissions limitées.
+**Problématique.** Obtenir un environnement applicatif prend souvent des jours : formulaire, ticket, attente, configuration manuelle. Une IA peut accélérer ce processus, mais lui confier la production est risqué. Comment automatiser de bout en bout à partir d'un texte libre, sans donner les clés de la production à un modèle de langage ?
 
-### Problématique
-
-Dans beaucoup d'organisations, obtenir un environnement applicatif prend des jours : formulaire, ticket, attente, configuration manuelle, erreurs. Brancher une IA « qui fait tout » est tentant, mais dangereux. **Comment automatiser de bout en bout à partir d'un texte libre, sans donner les clés de la production à un modèle de langage ?**
-
-### Objectifs
-
-| Objectif | Réponse apportée |
+| Objectif | Réponse |
 |---|---|
-| ⚡ **Rapidité** | ≈ 8 minutes entre le ticket et le lien de l'application |
-| 🤖 **Zéro intervention** | Aucun clic humain entre la demande et la livraison |
-| 🛡️ **Sûreté** | Ticket = entrée non fiable · IA sans pouvoir · validation déterministe |
-| 🔁 **Reproductibilité** | Tout en code : Terraform, Ansible, YAML de pipeline |
-| ✅ **Preuve** | Vérification réelle avant d'annoncer un succès |
-| 💶 **Maîtrise des coûts** | Coût mensuel estimé publié dans le ticket, limite de 2 VM |
+| Rapidité | Environ 8 minutes entre le ticket et le lien |
+| Automatisation complète | Aucune action humaine entre la demande et la livraison |
+| Sûreté | Ticket traité comme une entrée non fiable, validation déterministe |
+| Reproductibilité | Infrastructure et configuration entièrement décrites en code |
+| Preuve | Vérification réelle avant d'annoncer un succès |
+| Maîtrise des coûts | Coût estimé publié dans le ticket, limite de 2 VM |
 
 ---
 
-## 🧩 Fonctionnalités
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🧠 Compréhension du ticket
-- Extraction par **LLM** (DeepSeek via Azure AI Foundry), orchestrée par **LangGraph**
-- Chaque valeur extraite doit figurer **mot pour mot** dans le ticket
-- Validation stricte **Pydantic** (`extra="forbid"`)
-- Analyseur de secours basé sur des libellés explicites
-- Trois issues : **livrer** · **demander** l'information manquante · **refuser** en expliquant
-
-</td>
-<td width="50%" valign="top">
-
-### 🚚 Livraison automatisée
-- Déclenchement d'**Azure Pipelines** par API
-- **Terraform** : réseau, IP publique, NSG, VM, un état par instance
-- **Ansible** : Nginx, API, PostgreSQL, configuration reproductible
-- Vérification réelle de l'application avant toute annonce
-- Retour du résultat dans le ticket, **même en cas d'échec**
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🛡️ Garde-fous
-- Demande **autorisée et unique** (anti-doublons en SQLite)
-- Région autorisée, maximum **2 VM**
-- **Mode jury** : bloque toute suppression
-- Suppression ciblée seulement après saisie du nom complet de l'instance
-
-</td>
-<td width="50%" valign="top">
-
-### 📊 Observabilité
-- Exporteur Prometheus maison : tickets, durées, coût estimé
-- **Blackbox** : sondes HTTP toutes les 5 s
-- Tableau de bord **Grafana** : état, durée, coût mensuel estimé
-- Tout écoute uniquement en local (`127.0.0.1`)
-
-</td>
-</tr>
-</table>
-
----
-
-## 🏗️ Architecture
+## Architecture
 
 <div align="center">
-<img src="docs/assets/architecture.png" alt="Architecture complète" width="100%">
+<img src="docs/assets/architecture.gif" alt="Architecture de la plateforme" width="100%">
 </div>
 
-### Flux de bout en bout
+<br>
 
-```mermaid
-flowchart LR
-    U([👤 Demandeur]) -->|écrit un ticket| B[Azure Boards]
-    B -->|lu par| A
+Le traitement se déroule en quatre phases :
 
-    subgraph A [🧠 Agent IA · service systemd]
-        direction TB
-        L[LLM DeepSeek<br/>propose une extraction] --> P[Pydantic strict<br/>preuve dans le ticket]
-        P --> R{Règles Python}
-    end
-
-    R -->|info manquante| Q[❓ Question dans le ticket]
-    R -->|invalide| X[⛔ Refus expliqué]
-    R -->|valide| D
-
-    subgraph D [🚚 Azure Pipelines · Deploy]
-        direction LR
-        G[Gate] --> I[Infra<br/>Terraform] --> C[Configure<br/>Ansible] --> V[Verify] --> M[Mark] --> RS[Result]
-    end
-
-    I -.crée.-> AZ
-    C -.configure.-> AZ
-    subgraph AZ [☁️ Microsoft Azure]
-        VM[VM Ubuntu · Nginx · API · PostgreSQL]
-        KV[(Key Vault)]
-        ST[(État Terraform)]
-    end
-
-    RS -->|lien + coût estimé| B
-    AZ -.sondé toutes les 5 s.-> O[📊 Prometheus · Grafana]
-```
-
-### Séparation des responsabilités
-
-| Couche | Rôle | Ce qu'elle **ne peut pas** faire |
+| Phase | Composant | Fonctionnement |
 |---|---|---|
-| **LLM** | Interpréter le texte libre | Accéder à Azure, aux secrets, lancer un pipeline |
-| **Pydantic + règles** | Accepter, questionner ou refuser | Créer des ressources |
-| **Agent (dispatch)** | Lancer Deploy pour une demande valide et unique | Modifier l'infrastructure directement |
-| **Pipeline Deploy** | Créer, configurer, vérifier | Être lancé sans paramètres validés |
+| **1. Demande** | Azure Boards | Le métier décrit son besoin en langage naturel, sans formulaire. |
+| **2. Compréhension** | Agent IA (service systemd) | DeepSeek, orchestré par LangGraph, propose une extraction. Chaque valeur doit figurer mot pour mot dans le ticket. Pydantic (mode strict) et des règles Python décident : livrer, demander l'information manquante, ou refuser en expliquant. SQLite garde l'historique et bloque les doublons. |
+| **3. Livraison** | Azure Pipelines | Le pipeline Deploy crée l'infrastructure avec Terraform, configure la VM avec Ansible, puis vérifie l'application. |
+| **4. Production** | Microsoft Azure | Une VM Ubuntu héberge Nginx, l'API et PostgreSQL. Seul le port 80 est public. Key Vault stocke les secrets ; un compte de stockage conserve l'état Terraform. |
+
+La supervision (Prometheus, Blackbox Exporter, Grafana) sonde les applications toutes les 5 secondes et suit l'état des tickets, la durée des déploiements et le coût estimé.
+
+**Séparation des responsabilités**
+
+| Couche | Peut | Ne peut pas |
+|---|---|---|
+| LLM | Interpréter le texte | Accéder à Azure, aux secrets ou au pipeline |
+| Validation (Pydantic, règles) | Accepter, questionner, refuser | Créer des ressources |
+| Agent | Lancer Deploy pour une demande valide et unique | Modifier l'infrastructure directement |
+| Pipeline Deploy | Créer, configurer, vérifier | Démarrer sans paramètres validés |
 
 ---
 
-## 🔄 Les trois pipelines
+## Pipelines
 
-| | Pipeline | Rôle | Déclenché par | Étapes |
-|:-:|---|---|---|---|
-| 🧪 | **CI** — [`ci.yml`](pipelines/ci.yml) | Le code est-il sain ? | À la demande | Tests Inventaire · tests agent (API simulées) · tests plateforme · Ruff |
-| 🚀 | **Deploy** — [`deploy.yml`](pipelines/deploy.yml) | Livrer l'application | **L'agent IA** | `gate → infra → configure → verify → mark → result` |
-| 🔧 | **Ops** — [`ops.yml`](pipelines/ops.yml) | Garder la plateforme saine | Une personne | `preflight` · `sync-secrets` · `trial` · `resilience` · `destroy` · `destroy-delivered` |
+| Pipeline | Rôle | Déclenchement | Contenu |
+|---|---|---|---|
+| [`ci.yml`](pipelines/ci.yml) | Contrôler la qualité du code | Manuel | Tests de l'application, de l'agent (API simulées) et des scripts, analyse Ruff |
+| [`deploy.yml`](pipelines/deploy.yml) | Livrer l'application | Agent IA, par API | `gate` → `infra` → `configure` → `verify` → `mark` → `result` |
+| [`ops.yml`](pipelines/ops.yml) | Exploiter la plateforme | Manuel | `preflight`, `sync-secrets`, `trial`, `resilience`, `destroy`, `destroy-delivered` |
 
 <details>
-<summary><b>🔍 Détail du pipeline Deploy</b></summary>
+<summary><b>Détail des étapes de Deploy</b></summary>
 
 <br>
 
-| Étape | Ce qu'elle fait |
+| Étape | Rôle |
 |---|---|
-| **Gate** | Vérifie que la demande est autorisée, unique, dans la région permise et sous la limite de VM |
-| **Infra** | `terraform plan/apply` : réseau, IP publique statique, NSG (port 80 seul public), VM `Standard_D2als_v6` |
-| **Configure** | `ansible-playbook` : rôles `base`, `postgresql`, `inventaire`, `nginx` |
-| **Verify** | [`verify_app.py`](scripts/verify_app.py) : `/health` (12 essais × 5 s), base OK, version, page d'accueil, `config.js`, **CRUD complet** (create/read/update/delete), puis vérifie que les ports **8000 et 5432 sont fermés** depuis Internet |
-| **Mark** | Marque l'instance comme validée dans Azure (tags) |
-| **Result** | Exécuté avec `always()` : publie le résultat et le coût estimé, succès **ou** échec |
+| `gate` | Vérifie que la demande est autorisée, unique, dans la région permise et sous la limite de VM |
+| `infra` | Terraform : réseau, IP publique statique, NSG, VM `Standard_D2als_v6` |
+| `configure` | Ansible : rôles `base`, `postgresql`, `inventaire`, `nginx` |
+| `verify` | [`verify_app.py`](scripts/verify_app.py) : santé de l'API et de la base, page d'accueil, CRUD complet depuis l'IP publique, puis contrôle que les ports 8000 et 5432 sont fermés |
+| `mark` | Marque l'instance comme validée (tags Azure) |
+| `result` | Exécuté dans tous les cas (`always()`) : publie le résultat et le coût estimé dans le ticket |
 
 </details>
 
 <details>
-<summary><b>🩺 Ce que vérifie <code>preflight</code> (lecture seule)</b></summary>
+<summary><b>Contrôles de <code>preflight</code> (lecture seule)</b></summary>
 
 <br>
 
-- l'agent et les variables de pipeline ;
-- l'accès Azure et la *Foundation* (stockage de l'état Terraform, Key Vault) ;
-- le Key Vault et la clé SSH ;
-- la capacité disponible (quotas, limite de VM) ;
-- les ressources restantes et l'horloge.
+Agent et variables de pipeline, accès Azure et Foundation, Key Vault et clé SSH, capacité disponible, ressources restantes, horloge.
 
 </details>
 
 ---
 
-## 🔐 Sécurité by design
+## Sécurité
 
-| Menace | Contre-mesure |
+| Risque | Mesure |
 |---|---|
-| 💉 Injection de prompt dans le ticket | Ticket traité comme **donnée non fiable** · chaque valeur doit exister mot pour mot dans le ticket · règles déterministes après le LLM |
-| 🔑 Fuite de secret | Secrets dans **Azure Key Vault** · aucun secret dans le dépôt · `.gitignore` sur `*.tfstate`, `*.tfvars`, `*.env`, clés · état Terraform en **Entra ID** (aucune clé de stockage) |
-| 🌐 Surface d'attaque | **Seul le port 80** est public · SSH limité à une adresse · API (8000) et PostgreSQL (5432) fermés, **vérifiés** à chaque déploiement |
-| 🧨 Suppression accidentelle | **Mode jury** · confirmation par saisie du nom complet `inv-tNNN` |
-| 👤 Privilèges de l'agent | Utilisateur Linux dédié `hs-ai`, sans accès à Azure ni à la clé SSH · `NoNewPrivileges` |
-| 💸 Dérive des coûts | Limite de 2 VM · coût mensuel estimé publié et suivi dans Grafana |
+| Injection de prompt | Ticket traité comme donnée non fiable ; valeurs vérifiées mot pour mot ; règles déterministes après le LLM |
+| Fuite de secret | Secrets dans Azure Key Vault ; aucun secret dans le dépôt ; état Terraform accédé via Entra ID, sans clé de stockage |
+| Exposition réseau | Seul le port 80 est public ; SSH limité à une adresse ; fermeture des ports 8000 et 5432 vérifiée à chaque déploiement |
+| Suppression accidentelle | Mode jury qui bloque toute suppression ; confirmation par saisie du nom complet de l'instance |
+| Privilèges de l'agent | Utilisateur Linux dédié, sans accès à Azure ni à la clé SSH ; `NoNewPrivileges` |
+| Dérive des coûts | Limite de 2 VM ; coût estimé publié et suivi dans Grafana |
 
 ---
 
-## 🧰 Technologies
+## Technologies
 
 | Domaine | Outils |
 |---|---|
-| **IA & agent** | <img src="https://cdn.simpleicons.org/python" width="16"> Python · <img src="https://cdn.simpleicons.org/langchain" width="16"> LangGraph · <img src="https://cdn.simpleicons.org/pydantic" width="16"> Pydantic · DeepSeek (Azure AI Foundry) · SQLite · httpx |
-| **CI/CD** | <img src="https://cdn.simpleicons.org/azuredevops" width="16"> Azure Boards · Azure Pipelines (agent auto-hébergé) |
-| **Infrastructure as Code** | <img src="https://cdn.simpleicons.org/terraform" width="16"> Terraform `~> 1.17` (azurerm) · <img src="https://cdn.simpleicons.org/ansible" width="16"> Ansible |
-| **Cloud** | Microsoft Azure : VM, IP publique, NSG, Key Vault, Storage (état Terraform) |
-| **Application** | <img src="https://cdn.simpleicons.org/fastapi" width="16"> FastAPI · <img src="https://cdn.simpleicons.org/postgresql" width="16"> PostgreSQL · <img src="https://cdn.simpleicons.org/nginx" width="16"> Nginx · HTML/JS |
-| **Observabilité** | <img src="https://cdn.simpleicons.org/prometheus" width="16"> Prometheus · Blackbox Exporter · <img src="https://cdn.simpleicons.org/grafana" width="16"> Grafana |
-| **Qualité** | <img src="https://cdn.simpleicons.org/pytest" width="16"> pytest · unittest · <img src="https://cdn.simpleicons.org/ruff" width="16"> Ruff · `terraform test` |
+| Agent IA | Python, LangGraph, Pydantic, DeepSeek (Azure AI Foundry), SQLite, httpx |
+| CI/CD | Azure Boards, Azure Pipelines (agent auto-hébergé) |
+| Infrastructure as Code | Terraform `~> 1.17` (provider azurerm), Ansible |
+| Cloud | Azure : VM, IP publique, NSG, Key Vault, Storage |
+| Application | FastAPI, PostgreSQL, Nginx, HTML/JavaScript |
+| Observabilité | Prometheus, Blackbox Exporter, Grafana |
+| Qualité | pytest, unittest, Ruff, `terraform test` |
 
 ---
 
-## 📁 Structure du projet
+## Structure du projet
 
 ```text
-ticket-to-production-ai-devops/
-├── agent/                    🧠 Agent IA
-│   ├── src/hackshield_agent/
-│   │   ├── boards.py         lecture des tickets Azure Boards, boucle de surveillance
-│   │   ├── workflow.py       graphe LangGraph : extraire → valider → décider
-│   │   ├── deepseek.py       appel du LLM (Azure AI Foundry)
-│   │   ├── dispatch.py       lancement du pipeline Deploy et retour au ticket
-│   │   ├── storage.py        mémoire SQLite : tickets, file d'attente, doublons
-│   │   └── resilience.py     gestion des erreurs temporaires et des reprises
-│   ├── tests/                69 tests pytest (API externes simulées)
-│   └── deploy/               service systemd + script d'installation
-├── pipelines/                🔄 Azure Pipelines
-│   ├── ci.yml · deploy.yml · ops.yml
-│   └── templates/            étapes Deploy, destruction, résilience
-├── infra/                    🏗️ Terraform
-│   ├── foundation/           Key Vault + stockage de l'état
-│   ├── instance/             une instance applicative (un état par instance)
-│   └── modules/inventaire_vm/  module VM + réseau + NSG, avec tests
-├── ansible/                  ⚙️ Configuration : base, postgresql, inventaire, nginx, verify
-├── scripts/                  🐍 Logique de plateforme
-│   ├── gate.py               contrôle d'entrée
-│   ├── infra.py              orchestration Terraform
-│   ├── verify_app.py         vérification réelle de l'application
-│   ├── cost.py               coût mensuel estimé (prix publics Azure)
-│   ├── preflight.py · result.py · mode.py · chaos.py
-│   └── sync_secrets.sh · azure_session.sh
-├── monitoring/               📊 Exporteur Prometheus, configuration, tableau de bord Grafana
-├── tests/platform/           29 tests unittest des scripts de plateforme
-├── config/platform.yml       région autorisée, mode, limites
-├── backend/ · frontend/      📦 Application Inventaire (fournie par les organisateurs)
-├── packaging/                construction de l'artefact applicatif
-└── docs/                     visuels et documentation de l'application
+.
+├── agent/                     Agent IA
+│   ├── src/hackshield_agent/  boards, workflow, deepseek, dispatch, storage, resilience
+│   ├── tests/                 tests pytest avec API externes simulées
+│   └── deploy/                service systemd et script d'installation
+├── pipelines/                 ci.yml, deploy.yml, ops.yml et templates
+├── infra/
+│   ├── foundation/            Key Vault et stockage de l'état Terraform
+│   ├── instance/              une instance applicative, un état par instance
+│   └── modules/inventaire_vm/ module VM, réseau et NSG, avec tests
+├── ansible/                   rôles base, postgresql, inventaire, nginx, verify
+├── scripts/                   gate, infra, verify_app, cost, preflight, result, mode
+├── monitoring/                exporteur Prometheus, configuration, tableau de bord Grafana
+├── tests/platform/            tests unittest des scripts
+├── config/platform.yml        région autorisée, mode, limites
+├── backend/, frontend/        application Inventaire (fournie par les organisateurs)
+├── packaging/                 construction de l'artefact applicatif
+└── docs/                      visuels et documentation de l'application
 ```
 
 ---
 
-## 🚀 Installation et exécution
+## Installation
 
 > [!NOTE]
-> Les noms de ressources du dépôt (`my-organization`, `my-project`, `rg-myteam`, `kv-myteam-000000`, `stmyteam000000`, `pool-myteam`) sont **des exemples**. Remplacez-les par les vôtres.
+> Les noms de ressources du dépôt (`my-organization`, `my-project`, `rg-myteam`, `kv-myteam-000000`, `stmyteam000000`, `pool-myteam`) sont des exemples à remplacer.
 
-### Prérequis
+**Prérequis :** abonnement Azure avec un groupe de ressources dédié, projet Azure DevOps (Boards et Pipelines), agent Azure Pipelines auto-hébergé sous Linux, Python 3.13, Terraform `~> 1.17`, Ansible, Azure CLI, modèle DeepSeek déployé sur Azure AI Foundry.
 
-| Outil | Version |
-|---|---|
-| Abonnement **Azure** | avec un groupe de ressources dédié |
-| Organisation **Azure DevOps** | projet avec Boards + Pipelines |
-| **Agent Azure Pipelines** auto-hébergé | Linux (testé sous WSL / Ubuntu) |
-| **Python** | 3.13 (version testée) |
-| **Terraform** | `~> 1.17` |
-| **Ansible** | récent, avec `ansible-playbook` |
-| **Azure CLI** | connecté avec une identité autorisée |
-| Endpoint **Azure AI Foundry** | modèle DeepSeek déployé |
-
-### 1. Cloner et lancer les tests en local
+**1. Lancer les tests en local**
 
 ```bash
 git clone https://github.com/KarmasHammam/ticket-to-production-ai-devops.git
 cd ticket-to-production-ai-devops
 
-# Agent IA (API externes simulées, aucun appel réel)
 cd agent && python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pytest -q && ruff check .
-cd ..
-
-# Scripts de plateforme
-python -m unittest discover -s tests/platform
+cd .. && python -m unittest discover -s tests/platform
 ```
 
-### 2. Créer la Foundation (une seule fois)
+**2. Créer la Foundation (une seule fois)**
 
 ```bash
-cd infra/foundation
-terraform init
-terraform apply      # Key Vault + stockage de l'état Terraform
+cd infra/foundation && terraform init && terraform apply
 ```
 
-### 3. Configurer les secrets
+**3. Configurer les secrets**
 
-Les secrets ne sont **jamais** écrits dans le dépôt. Ils sont stockés dans Key Vault et dans les variables secrètes d'Azure DevOps :
+Les secrets sont stockés dans Key Vault et dans les variables secrètes d'Azure DevOps, jamais dans le dépôt. Ils sont ensuite synchronisés vers l'agent par le pipeline Ops (`sync-secrets`).
 
 | Variable | Usage |
 |---|---|
-| `AZURE_DEVOPS_PAT` | lecture/écriture des tickets, lancement du pipeline |
-| `AZURE_FOUNDRY_API_KEY` | appel du modèle DeepSeek |
+| `AZURE_DEVOPS_PAT` | Lecture et écriture des tickets, lancement du pipeline |
+| `AZURE_FOUNDRY_API_KEY` | Appel du modèle DeepSeek |
 
-Ensuite, synchronisez-les vers l'agent avec le pipeline **Ops**, action `sync-secrets`.
-
-### 4. Installer l'agent IA en service
+**4. Installer l'agent et, si besoin, la supervision**
 
 ```bash
 sudo bash agent/deploy/install.sh
-systemctl status hackshield-agent
+sudo bash monitoring/install.sh      # optionnel, écoute en local uniquement
 ```
 
-### 5. (Optionnel) Installer la supervision
+**5. Déployer**
 
-```bash
-sudo bash monitoring/install.sh   # Prometheus, Blackbox, Grafana (en local uniquement)
-```
-
-### 6. Vérifier puis créer un ticket
-
-1. Lancez le pipeline **Ops** avec l'action `preflight` : tout doit être vert.
-2. Créez une **Task** dans Azure Boards, par exemple :
+Lancer le pipeline Ops avec l'action `preflight`, puis créer une Task dans Azure Boards, par exemple :
 
 ```text
 Le service logistique de l'équipe MyTeam a besoin de l'application
 Inventaire, dans la région Italy North.
 ```
 
-3. Environ 8 minutes plus tard, le ticket contient `FRONT_URL`, `API_URL` et le coût mensuel estimé.
+Le ticket reçoit ensuite `FRONT_URL`, `API_URL` et le coût mensuel estimé.
 
 ---
 
-## ✅ Qualité et tests
+## Tests et résultats
 
-| Suite | Outil | Tests | Ce qui est couvert |
+| Suite | Outil | Nombre | Couverture |
 |---|---|:-:|---|
-| Agent IA | pytest | **69** | extraction, validation, décisions, dispatch, résilience, stockage, avec API simulées |
-| Plateforme | unittest | **29** | gate, infra, preflight, result et scripts annexes |
-| Style | Ruff | ✔ | code de l'agent |
-| Module Terraform | `terraform test` | fichier fourni | variables et règles du module VM ([`module.tftest.hcl`](infra/modules/inventaire_vm/tests/module.tftest.hcl)) |
+| Agent IA | pytest | 69 | extraction, validation, décisions, dispatch, résilience, stockage |
+| Plateforme | unittest | 29 | gate, infra, preflight, result, scripts annexes |
+| Style | Ruff | — | code de l'agent |
+| Module Terraform | `terraform test` | — | [`module.tftest.hcl`](infra/modules/inventaire_vm/tests/module.tftest.hcl) |
 
-```text
-$ pytest -q                                   # agent
-69 passed
-$ python -m unittest discover -s tests/platform
-Ran 29 tests ... OK
-$ ruff check .
-All checks passed!
-```
-
----
-
-## 🎬 Démonstration
-
-| Indicateur | Valeur mesurée |
+| Indicateur | Valeur |
 |---|---|
-| ⏱️ Délai ticket → lien | **≈ 8 minutes** |
-| 📦 Déploiements complets réalisés | **6**, dont **4 de bout en bout à partir d'un ticket** |
-| 💶 Coût mensuel **estimé** d'une instance | ≈ 68 € (VM + disque + IP publique, prix publics Azure) |
+| Délai entre le ticket et le lien | environ 8 minutes |
+| Déploiements complets réalisés | 6, dont 4 de bout en bout à partir d'un ticket |
+| Coût mensuel estimé d'une instance | environ 68 € (VM, disque, IP publique) |
 
-> Le coût est une **estimation** calculée par [`cost.py`](scripts/cost.py) à partir des prix publics Azure. Ce n'est pas la facture réelle.
-
-<div align="center">
-<img src="docs/assets/architecture.png" alt="Architecture" width="85%">
-</div>
+Le coût est une estimation calculée par [`cost.py`](scripts/cost.py) à partir des prix publics Azure, et non la facture réelle.
 
 ---
 
-## 🧭 Limites connues et perspectives
+## Limites et perspectives
 
-**Limites assumées**
+**Limites connues**
 
-- 🔍 Le texte du ticket est envoyé au LLM **sans masquage préalable des données personnelles**.
-- 🧪 Le **Plan Guard** (analyse automatique du plan Terraform) et la connexion **PostgreSQL par socket Unix** restent à tester dans un environnement autorisé.
-- 🖥️ L'agent tourne sur un poste de l'équipe : c'est un point unique de défaillance.
+- Le texte du ticket est envoyé au LLM sans masquage préalable des données personnelles.
+- Le Plan Guard (analyse du plan Terraform) et la connexion PostgreSQL par socket Unix restent à tester dans un environnement autorisé.
+- L'agent tourne sur un poste de l'équipe, ce qui en fait un point unique de défaillance.
 
-**Perspectives**
+**Évolutions envisagées**
 
-- [ ] Masquage des données personnelles avant l'envoi au LLM
-- [ ] Plan Guard : refus automatique des plans Terraform hors politique
-- [ ] Hébergement de l'agent sur Azure (Container Apps) avec identité managée
-- [ ] Coût réel via Azure Cost Management en plus de l'estimation
-- [ ] Support de plusieurs applications et de plusieurs tailles de VM
-- [ ] Alerting Grafana (échec de déploiement, dérive de coût)
-- [ ] Déclenchement automatique de la CI sur chaque Pull Request
+- Masquage des données personnelles avant l'appel au LLM
+- Plan Guard : refus automatique des plans Terraform hors politique
+- Hébergement de l'agent sur Azure avec identité managée
+- Coût réel via Azure Cost Management, en complément de l'estimation
+- Prise en charge de plusieurs applications et tailles de VM
+- Alertes Grafana sur les échecs et les dérives de coût
+- Exécution automatique de la CI sur chaque Pull Request
 
 ---
 
-## 👥 Auteurs
+## Auteurs
 
-<table>
-<tr>
-<td align="center"><b>Hammam Karmas</b><br><a href="https://github.com/KarmasHammam">@KarmasHammam</a></td>
-<td align="center"><b>El Mehdi El Khaldi</b></td>
-</tr>
-</table>
+**Hammam Karmas** · [@KarmasHammam](https://github.com/KarmasHammam)<br>
+**El Mehdi El Khaldi**
 
-<div align="center">
-
-<br>
-
-**L'IA propose, le code décide.**
-
-<sub>L'application Inventaire (`backend/`, `frontend/`) a été fournie par les organisateurs du hackathon. Voir <a href="docs/APPLICATION_INVENTAIRE.md">sa documentation d'origine</a>.</sub>
-
-</div>
+<sub>L'application Inventaire (`backend/`, `frontend/`) a été fournie par les organisateurs du hackathon. Voir sa <a href="docs/APPLICATION_INVENTAIRE.md">documentation d'origine</a>.</sub>
